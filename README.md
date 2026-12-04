@@ -2,7 +2,7 @@
 
 ## Aplikasi Prediksi Random Forest
 
-Aplikasi Streamlit untuk menjalankan `random_forest_regressor_model.pkl` melalui unggah CSV atau form input terarah.
+Aplikasi Streamlit yang memuat model Random Forest dari file `random_forest_regressor_model (1).pkl`, lalu memprediksi biaya medis tahunan dari form input tunggal.
 
 ## Menjalankan
 
@@ -11,10 +11,19 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-File model harus berada satu folder dengan `app.py`. Unduh `template_input.csv` dari aplikasi untuk mendapatkan nama kolom dan urutan fitur yang tepat. Form input terarah mengelompokkan data profil, kesehatan, polis, serta klaim dan tindakan. Nilai angka dimulai kosong dan harus diisi; fitur kategori one-hot ditampilkan sebagai pilihan.
+Model dan scaler disimpan bersama dalam file PKL. Aplikasi membaca daftar 10 fitur dari file model dan tidak melatih ulang model dari dataset.
 
-Kolom `person_id` boleh disertakan dalam CSV, tetapi diabaikan dan tidak digunakan untuk prediksi. Model menggunakan 62 fitur lainnya.
+Fitur input:
 
-Nama target dan satuan hasil prediksi tidak tersedia di metadata model, jadi aplikasi menampilkan hasil dengan label umum `hasil_prediksi`.
+- `monthly_premium`
+- `annual_premium`
+- `total_claims_paid`
+- `avg_claim_amount`
+- `risk_score`
+- `chronic_count`
+- `is_high_risk`
+- `days_hospitalized_last_3yrs`
+- `hospitalizations_last_3yrs`
+- `visits_last_year`
 
-**Keamanan:** file pickle/joblib dapat menjalankan kode saat dimuat. Jalankan aplikasi hanya dengan model yang Anda percayai.
+Nilai input tidak boleh kosong. Target prediksi adalah `annual_medical_cost`.
