@@ -46,36 +46,26 @@ BINARY_FEATURES = {"is_high_risk"}
 @st.cache_resource(show_spinner="Memuat model...")
 def load_model():
     saved = joblib.load(MODEL_PATH)
-
     if isinstance(saved, dict):
-        model = saved["model"]
-        scaler = saved.get("scaler")
-        feature_names = list(saved.get("features", FEATURES))
-    else:
-        model = saved
-        scaler = None
-        feature_names = list(FEATURES)
-
-    return model, scaler, feature_names
+        return saved["model"], saved.get("scaler"), list(saved.get("features", FEATURES))
+    return saved, None, list(FEATURES)
 
 
-def prepare_input(values: dict[str, float], feature_names: list[str]) -> pd.DataFrame:
-    model_input = pd.DataFrame([values], columns=feature_names)
-
+def prepare_input(values, feature_names):
+    data = pd.DataFrame([values], columns=feature_names)
     for column in feature_names:
-        model_input[column] = pd.to_numeric(model_input[column], errors="coerce")
+        data[column] = pd.to_numeric(data[column], errors="coerce")
 
-    if model_input.isna().any().any():
-        raise ValueError("Semua input wajib diisi dengan nilai angka.")
+    if data.isna().any().any():
+        raise ValueError("Semua input wajib diisi.")
 
-    numeric_values = model_input.to_numpy(dtype=float)
-    if not np.isfinite(numeric_values).all():
+    if not np.isfinite(data.to_numpy(dtype=float)).all():
         raise ValueError("Input tidak boleh berisi nilai tak hingga.")
 
-    return model_input
+    return data
 
 
-def render_numeric_input(feature_name: str):
+def render_numeric_input(feature_name):
     is_integer = feature_name in INTEGER_FEATURES
     return st.number_input(
         FEATURE_LABELS[feature_name],
@@ -87,181 +77,59 @@ def render_numeric_input(feature_name: str):
     )
 
 
-def render_form(feature_names: list[str]) -> dict[str, float] | None:
-    feature_set = set(feature_names)
-    values = {}
-
-    with st.form("prediction_form"):
-        left, right = st.columns(2)
-
-        sections = [
-            (
-                left,
-                "Premi & klaim",
-                ["monthly_premium", "annual_premium", "total_claims_paid", "avg_claim_amount"],
-            ),
-            (
-                right,
-                "Risiko & kesehatan",
-                [
-                    "risk_score",
-                    "chronic_count",
-                    "is_high_risk",
-                    "days_hospitalized_last_3yrs",
-                    "hospitalizations_last_3yrs",
-                    "visits_last_year",
-                ],
-            ),
-        ]
-
-        for column, title, section_features in sections:
-            with column:
-                st.subheader(title)
-                for feature_name in section_features:
-                    if feature_name not in feature_set:
-                        continue
-
-                    if feature_name in BINARY_FEATURES:
-                        selected = st.selectbox(
-                            FEATURE_LABELS[feature_name],
-                            options=["Pilih...", "Ya", "Tidak"],
-                            index=0,
-                            key=f"input_{feature_name}",
-                        )
-                        if selected == "Pilih...":
-                            values[feature_name] = None
-                        else:
-                            values[feature_name] = float(selected == "Ya")
-                    else:
-                        values[feature_name] = render_numeric_input(feature_name)
-
-        submitted = st.form_submit_button(
-            "Jalankan prediksi", type="primary", use_container_width=True
-        )
-
-    if not submitted:
-        return None
-
-    missing = [
-        FEATURE_LABELS[name]
-        for name, value in values.items()
-        if value is None or pd.isna(value)
-    ]
-    if missing:
-        st.error("Lengkapi semua input: " + ", ".join(missing))
-        return None
-
-    return values
-
-
 st.set_page_config(
-    page_title="Prediksi Biaya Medis",
+    page_title="Health Cost AI",
     page_icon="🏥",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
 st.markdown("""
 <style>
-    .stApp {
-        background: linear-gradient(135deg, #eef7f5 0%, #f8fbff 55%, #edf4ff 100%);
-    }
-
-    [data-testid="stHeader"] {
-        background: transparent;
-    }
-
-    .hero {
-        padding: 28px 32px;
-        margin-bottom: 18px;
-        border-radius: 22px;
-        color: white;
-        background: linear-gradient(135deg, #087f6d 0%, #16a085 58%, #4db5b0 100%);
-        box-shadow: 0 14px 34px rgba(8, 127, 109, 0.16);
-    }
-
-    .hero h1 {
-        margin: 0;
-        font-size: 38px;
-        line-height: 1.15;
-    }
-
-    .hero p {
-        margin: 8px 0 0;
-        opacity: 0.92;
-        font-size: 16px;
-    }
-
-    [data-testid="stForm"] {
-        padding: 24px;
-        border: 1px solid rgba(31, 107, 94, 0.10);
-        border-radius: 20px;
-        background: rgba(255, 255, 255, 0.92);
-        box-shadow: 0 10px 30px rgba(42, 74, 78, 0.08);
-    }
-
-    [data-testid="stSubheader"] {
-        color: #155f54;
-    }
-
-    .stNumberInput input,
-    .stSelectbox div[data-baseweb="select"] {
-        border-radius: 10px;
-    }
-
-    div[data-testid="stFormSubmitButton"] button {
-        height: 48px;
-        border: 0;
-        border-radius: 12px;
-        background: linear-gradient(135deg, #087f6d, #159b83);
-        color: white;
-        font-weight: 700;
-        box-shadow: 0 8px 18px rgba(8, 127, 109, 0.18);
-    }
-
-    div[data-testid="stFormSubmitButton"] button:hover {
-        border: 0;
-        background: linear-gradient(135deg, #076b5d, #118973);
-        color: white;
-    }
-
-    .result-card {
-        margin-top: 20px;
-        padding: 26px;
-        border-radius: 20px;
-        border: 1px solid #b8ddd5;
-        background: linear-gradient(135deg, #ffffff, #effaf7);
-        box-shadow: 0 12px 28px rgba(42, 74, 78, 0.08);
-    }
-
-    .result-card .label {
-        color: #52736d;
-        font-size: 14px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-    }
-
-    .result-card .value {
-        margin-top: 6px;
-        color: #087f6d;
-        font-size: 34px;
-        font-weight: 800;
-    }
-
-    [data-testid="stAlert"] {
-        border-radius: 12px;
-    }
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap');
+html, body, [class*="css"] { font-family: 'DM Sans', sans-serif; }
+.stApp { background: linear-gradient(135deg, #eef5f3 0%, #f7f9fc 100%); }
+[data-testid="stHeader"] { height: 0; background: transparent; }
+[data-testid="stSidebar"] { background: #102f3d; border-right: 0; }
+[data-testid="stSidebar"] * { color: #edf7f5; }
+[data-testid="stSidebar"] hr { opacity: .12; }
+[data-testid="stSidebar"] [data-testid="stMetric"] { padding: 16px; border: 1px solid rgba(255,255,255,.1); border-radius: 14px; background: rgba(255,255,255,.06); }
+[data-testid="stSidebar"] [data-testid="stMetricValue"] { color: #82dec7; }
+.block-container { max-width: 1180px; padding-top: 2rem; padding-bottom: 3rem; }
+.hero { position: relative; min-height: 220px; display: flex; align-items: center; overflow: hidden; margin-bottom: 24px; padding: 38px 44px; border-radius: 26px; color: white; background: linear-gradient(115deg, #0a3342 0%, #12615c 58%, #43a394 100%); box-shadow: 0 18px 45px rgba(29,72,78,.16); }
+.hero::before { content:""; position:absolute; width:360px; height:360px; right:-130px; top:-190px; border-radius:50%; border:58px solid rgba(255,255,255,.055); }
+.hero-content { position: relative; z-index: 2; }
+.hero-badge { display:inline-block; margin-bottom:12px; padding:7px 12px; border:1px solid rgba(255,255,255,.16); border-radius:100px; background:rgba(255,255,255,.09); color:#bdebe0; font-size:11px; font-weight:800; letter-spacing:.14em; }
+.hero h1 { margin:0; max-width:720px; color:white; font-family:'Manrope',sans-serif; font-size:clamp(34px,4vw,48px); line-height:1.08; letter-spacing:-.04em; }
+.hero p { max-width:650px; margin:16px 0 0; color:#dcebea; font-size:16px; line-height:1.65; }
+.hero-icon { position:absolute; z-index:2; right:58px; top:50%; transform:translateY(-50%); display:grid; width:112px; height:112px; place-items:center; border:1px solid rgba(255,255,255,.18); border-radius:50%; background:rgba(255,255,255,.10); color:#aee9da; font-size:72px; }
+[data-testid="stForm"] { padding:28px; border:1px solid #dde8e5; border-radius:22px; background:rgba(255,255,255,.94); box-shadow:0 16px 38px rgba(40,78,76,.08); }
+.section-title { min-height:68px; display:flex; align-items:center; gap:12px; margin-bottom:14px; padding:12px 14px; border:1px solid #e4eeeb; border-radius:14px; background:#f7faf9; }
+.section-title > span { display:grid; width:42px; height:42px; place-items:center; border-radius:12px; background:#dff3ed; font-size:20px; }
+.section-title div { display:flex; flex-direction:column; gap:2px; }
+.section-title small { color:#849b96; font-size:10px; font-weight:800; letter-spacing:.12em; }
+.section-title strong { color:#1d514b; font-family:'Manrope',sans-serif; font-size:17px; }
+[data-testid="stForm"] [data-testid="stWidgetLabel"] p { color:#4a625d; font-size:13px; font-weight:700; }
+[data-testid="stNumberInput"] input, [data-testid="stSelectbox"] [data-baseweb="select"] > div { min-height:46px; border-radius:10px!important; border-color:#dce7e4!important; background:#fbfdfc; color:#183a35; }
+.form-divider { height:1px; margin:20px 0 16px; background:#edf2f1; }
+div[data-testid="stFormSubmitButton"] button { height:54px; border:0; border-radius:12px; background:linear-gradient(135deg,#176c63,#3a9d8c); color:white; font-family:'Manrope',sans-serif; font-size:15px; font-weight:800; box-shadow:0 12px 24px rgba(25,108,99,.20); }
+div[data-testid="stFormSubmitButton"] button:hover { transform:translateY(-1px); border:0; background:linear-gradient(135deg,#12584f,#2f8d7d); color:white; }
+.result-panel { position:relative; overflow:hidden; margin-top:22px; padding:28px 32px; border:1px solid #d4e8e3; border-radius:20px; background:linear-gradient(135deg,#fff,#eff8f5); box-shadow:0 14px 34px rgba(40,78,76,.08); }
+.result-panel::after { content:"✓"; position:absolute; right:30px; top:50%; transform:translateY(-50%); display:grid; width:64px; height:64px; place-items:center; border-radius:50%; background:#def3ed; color:#238a77; font-size:30px; }
+.result-panel .label { color:#718983; font-size:12px; font-weight:800; letter-spacing:.12em; }
+.result-panel .value { margin-top:7px; padding-right:80px; color:#176c63; font-family:'Manrope',sans-serif; font-size:clamp(28px,4vw,40px); font-weight:800; }
+[data-testid="stAlert"] { border-radius:12px; }
+@media (max-width:900px) { .hero-icon{display:none} .hero{min-height:210px;padding:32px 28px} .hero h1{font-size:34px} }
 </style>
 """, unsafe_allow_html=True)
 
-st.markdown("""
-<div class="hero">
-    <h1>Prediksi Biaya Medis Tahunan</h1>
-    <p>Masukkan data premi, klaim, risiko, dan riwayat kesehatan untuk mendapatkan estimasi biaya medis.</p>
-</div>
-""", unsafe_allow_html=True)
-
-st.caption("🏥 Model Random Forest Regressor • 10 fitur input")
+with st.sidebar:
+    st.markdown("### 🏥 Health Cost AI")
+    st.markdown("**Dashboard Prediksi**")
+    st.divider()
+    st.markdown("**Status model**")
+    st.success("Model siap digunakan")
+    st.caption("Random Forest Regressor")
 
 if not MODEL_PATH.is_file():
     st.error(f"Model tidak ditemukan: {MODEL_PATH.name}")
@@ -273,24 +141,57 @@ except Exception as error:
     st.error(f"Model tidak dapat dimuat: {error}")
     st.stop()
 
-manual_values = render_form(feature_names)
+with st.sidebar:
+    st.metric("Fitur input", len(feature_names))
+    st.divider()
+    st.caption("Masukkan data lengkap untuk hasil yang lebih akurat.")
 
-if manual_values is not None:
-    try:
-        model_input = prepare_input(manual_values, feature_names)
+st.markdown("""
+<div class="hero">
+    <div class="hero-content">
+        <span class="hero-badge">PREDIKSI KESEHATAN</span>
+        <h1>Estimasi Biaya Medis<br>Tahunan Anda</h1>
+        <p>Dapatkan perkiraan biaya medis berdasarkan profil premi, klaim, risiko, dan riwayat kesehatan.</p>
+    </div>
+    <div class="hero-icon">+</div>
+</div>
+""", unsafe_allow_html=True)
 
-        if scaler is not None:
-            scaled_values = scaler.transform(model_input)
-            prediction_input = pd.DataFrame(scaled_values, columns=feature_names)
-        else:
-            prediction_input = model_input
+feature_set = set(feature_names)
+values = {}
 
-        prediction = float(np.asarray(model.predict(prediction_input)).reshape(-1)[0])
-        st.markdown("""
-        <div class="result-card">
-            <div class="label">Estimasi biaya medis tahunan</div>
-            <div class="value">Rp {:,.2f}</div>
-        </div>
-        """.format(prediction), unsafe_allow_html=True)
-    except Exception as error:
-        st.error(f"Prediksi gagal: {error}")
+with st.form("prediction_form"):
+    left, right = st.columns(2, gap="large")
+
+    with left:
+        st.markdown('<div class="section-title"><span>💳</span><div><small>INFORMASI</small><strong>Premi & Klaim</strong></div></div>', unsafe_allow_html=True)
+        for name in ["monthly_premium", "annual_premium", "total_claims_paid", "avg_claim_amount"]:
+            if name in feature_set:
+                values[name] = render_numeric_input(name)
+
+    with right:
+        st.markdown('<div class="section-title"><span>🩺</span><div><small>INFORMASI</small><strong>Risiko & Kesehatan</strong></div></div>', unsafe_allow_html=True)
+        for name in ["risk_score", "chronic_count", "is_high_risk", "days_hospitalized_last_3yrs", "hospitalizations_last_3yrs", "visits_last_year"]:
+            if name not in feature_set:
+                continue
+            if name in BINARY_FEATURES:
+                selected = st.selectbox(FEATURE_LABELS[name], ["Pilih...", "Ya", "Tidak"], key=f"input_{name}")
+                values[name] = None if selected == "Pilih..." else float(selected == "Ya")
+            else:
+                values[name] = render_numeric_input(name)
+
+    st.markdown('<div class="form-divider"></div>', unsafe_allow_html=True)
+    submitted = st.form_submit_button("Hitung Estimasi Biaya  →", type="primary", use_container_width=True)
+
+if submitted:
+    missing = [FEATURE_LABELS[name] for name, value in values.items() if value is None or pd.isna(value)]
+    if missing:
+        st.error("Lengkapi semua kolom: " + ", ".join(missing))
+    else:
+        try:
+            model_input = prepare_input(values, feature_names)
+            prediction_input = pd.DataFrame(scaler.transform(model_input), columns=feature_names) if scaler is not None else model_input
+            prediction = float(np.asarray(model.predict(prediction_input)).reshape(-1)[0])
+            st.markdown(f'<div class="result-panel"><div class="label">Estimasi biaya medis tahunan</div><div class="value">Rp {prediction:,.2f}</div></div>', unsafe_allow_html=True)
+        except Exception as error:
+            st.error(f"Prediksi gagal: {error}")
