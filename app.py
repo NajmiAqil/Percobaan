@@ -1,6 +1,6 @@
 from pathlib import Path
-import pickle
 
+import joblib
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -46,7 +46,7 @@ BINARY_FEATURES = {"is_high_risk"}
 @st.cache_resource(show_spinner="Memuat model...")
 def load_model():
     with MODEL_PATH.open("rb") as model_file:
-        saved = pickle.load(model_file)
+        saved = joblib.load(model_file)
     if isinstance(saved, dict):
         return saved["model"], saved.get("scaler"), list(saved.get("features", FEATURES))
     return saved, None, list(FEATURES)
