@@ -120,7 +120,7 @@ div[data-testid="stFormSubmitButton"] button:hover { transform:translateY(-1px);
 .result-panel .label { color:#718983; font-size:12px; font-weight:800; letter-spacing:.12em; }
 .result-panel .value { margin-top:7px; padding-right:80px; color:#176c63; font-family:'Manrope',sans-serif; font-size:clamp(28px,4vw,40px); font-weight:800; }
 [data-testid="stAlert"] { border-radius:12px; }
-.model-status { padding:16px 18px; border:1px solid rgba(255,255,255,.10); border-radius:14px; background:#111111; color:#ffffff; font-size:14px; font-weight:700; box-shadow:none; }
+.model-status { padding:16px 18px; border:1px solid rgba(0,0,0,.10); border-radius:14px; background:#ffffff; color:#000000; font-size:14px; font-weight:700; box-shadow:none; }
 @media (max-width:900px) { .hero-icon{display:none} .hero{min-height:210px;padding:32px 28px} .hero h1{font-size:34px} }
 </style>
 """, unsafe_allow_html=True)
