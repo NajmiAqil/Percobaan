@@ -1,10 +1,15 @@
 from pathlib import Path
+import pickle
 
-import joblib
 import pandas as pd
 import streamlit as st
 
 from featurelib import MODEL_COLS, age_to_group
+
+try:
+    import joblib
+except ModuleNotFoundError:
+    joblib = None
 
 
 # ---------------------------------------------------------------------------
@@ -53,7 +58,11 @@ BINARY_FEATURES = {"chronic_count", "had_major_procedure"}
 @st.cache_resource(show_spinner="Memuat model...")
 def load_model():
     """Muat model pipeline yang disimpan dengan joblib."""
-    return joblib.load(MODEL_PATH)
+    if joblib is not None:
+        return joblib.load(MODEL_PATH)
+
+    with MODEL_PATH.open("rb") as model_file:
+        return pickle.load(model_file)
 
 
 def prepare_input(values):
